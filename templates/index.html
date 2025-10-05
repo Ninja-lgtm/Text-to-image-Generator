@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>AI Image Generator • Gemini</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <style>
+    /* fallback styles if style.css is missing */
+    body { font-family: system-ui, Arial; max-width: 900px; margin: 24px auto; padding: 0 16px; }
+    h1 { font-size: 1.6rem; }
+    .card { border: 1px solid #eee; border-radius: 12px; padding: 16px; }
+    .row { display: grid; gap: 12px; }
+    .btn { padding: 10px 16px; border: 0; border-radius: 8px; cursor: pointer; background: #1a73e8; color: white; }
+    .grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); margin-top: 16px; }
+    img { width: 100%; height: auto; border-radius: 12px; }
+    .muted { color: #666; font-size: 0.95rem; }
+    textarea { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #ddd; }
+  </style>
+</head>
+<body>
+  <h1>🎨 AI Image Generator (Gemini)</h1>
+  <p class="muted">Tip: Be specific. E.g., <em>“Isometric cozy cafe at golden hour, warm lighting, soft shadows, 1024px”</em></p>
+
+  <div class="card">
+    <div class="row">
+      <textarea id="prompt" rows="3" placeholder="Describe the image you want..." required></textarea>
+      <button id="genBtn" class="btn">Generate</button>
+      <div id="status" class="muted"></div>
+    </div>
+  </div>
+
+  <div id="notes" class="muted"></div>
+  <div id="results" class="grid"></div>
+
+  <script>
+    const genBtn = document.getElementById("genBtn");
+    const promptEl = document.getElementById("prompt");
+    const resultsEl = document.getElementById("results");
+    const statusEl = document.getElementById("status");
+    const notesEl = document.getElementById("notes");
+
+    genBtn.addEventListener("click", async () => {
+      const prompt = promptEl.value.trim();
+      resultsEl.innerHTML = "";
+      notesEl.textContent = "";
+      if (!prompt) { statusEl.textContent = "Please enter a prompt."; return; }
+
+      statusEl.textContent = "Generating… (this can take a few seconds)";
+      genBtn.disabled = true;
+
+      try {
+        const res = await fetch("/api/generate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ prompt })
+        });
+        const data = await res.json();
+
+        if (!res.ok) throw new Error(data.error || "Request failed");
+
+        // Show images
+        resultsEl.innerHTML = data.images.map(uri => `
+          <div class="card">
+            <img src="${uri}" alt="Generated image" />
+            <div style="display:flex; gap:8px; margin-top:8px;">
+              <a class="btn" download="gemini_image.png" href="${uri}">Download</a>
+            </div>
+          </div>
+        `).join("");
+
+        // Optional notes from the model (sometimes returns text too)
+        if (data.notes && data.notes.length) {
+          notesEl.textContent = data.notes.join(" ");
+        } else {
+          notesEl.textContent = "";
+        }
+
+      } catch (err) {
+        statusEl.textContent = "Error: " + err.message;
+      } finally {
+        genBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
